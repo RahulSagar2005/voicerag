@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Document Intelligence</h1>
+    <p class="page-subtitle">Upload PDFs & ask questions — get spoken answers powered by AI</p>
+  </div>
+  <div class="stats-row" id="stats-row">
+    <div class="stat-chip">
+      <span class="stat-num" id="stat-docs">{{ documents|length }}</span>
+      <span class="stat-label">Documents</span>
+    </div>
+    <div class="stat-chip">
+      <span class="stat-num" id="stat-queries">—</span>
+      <span class="stat-label">Queries</span>
+    </div>
+    <div class="stat-chip">
+      <span class="stat-num" id="stat-chunks">—</span>
+      <span class="stat-label">Chunks</span>
+    </div>
+  </div>
+</div>
+
+{% if not settings or not settings.nvidia_api_key %}
+<div class="alert-banner">
+  <span class="alert-icon">⚠</span>
+  <span>API credentials not configured. <a href="{{ url_for('settings_page') }}">Go to Settings →</a></span>
+</div>
+{% endif %}
+
+<div class="grid-two">
+
+  <!-- LEFT: Upload + Documents -->
+  <div class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Documents</h2>
+      <span class="panel-badge">{{ documents|length }}</span>
+    </div>
+
+    <!-- Drop zone — now a <label> wrapping the file input so clicking anywhere opens the picker -->
+    <label class="drop-zone" id="drop-zone" for="file-input">
+      <!-- FIX: input is inside the label, so clicking anywhere on the drop zone triggers it -->
+      <input type="file" id="file-input" accept=".pdf" style="display:none" />
+      <div class="drop-icon">⬆</div>
+      <p class="drop-title">Drop PDF here</p>
+      <p class="drop-sub">or <span class="link-btn">browse files</span></p>
+      <p class="drop-note">Max 50 MB per file · PDF only</p>
+    </label>
+
+    <!-- Upload progress -->
+    <div id="upload-progress" class="upload-progress hidden">
+      <div class="progress-bar-wrap">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+      <p class="progress-label" id="progress-label">Uploading…</p>
+    </div>
+
+    <!-- Document list -->
+    <div class="doc-list" id="doc-list">
+      {% if documents %}
+        {% for doc in documents %}
+        <div class="doc-item" id="doc-{{ doc.id }}">
+          <div class="doc-icon">PDF</div>
+          <div class="doc-info">
+            <span class="doc-name" title="{{ doc.filename }}">{{ doc.filename }}</span>
+            <span class="doc-meta">{{ doc.file_size_display() }} · {{ doc.chunk_count }} chunks · {{ doc.uploaded_at.strftime('%b %d, %Y') }}</span>
+          </div>
+          <div class="doc-actions">
+            <button class="doc-view-btn" type="button" onclick="viewPdf({{ doc.id }}, {{ doc.filename | tojson }})" title="View PDF">👁</button>
+            <button class="doc-delete" type="button" onclick="deleteDoc({{ doc.id }})" title="Delete">✕</button>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="empty-state">No documents uploaded yet</p>
+      {% endif %}
+    </div>
+
+  </div>
+
+  <!-- RIGHT: Query Interface -->
+  <div class="panel panel-query">
+    <div class="panel-header">
+      <h2 class="panel-title">Ask a Question</h2>
+      {% if settings and settings.selected_voice %}
+      <span class="voice-badge">🎤 {{ settings.selected_voice }}</span>
+      {% endif %}
+    </div>
+
+    <div class="query-area">
+      <textarea
+        id="query-input"
+        class="query-textarea"
+        placeholder="Ask anything — e.g. 'What is photosynthesis?' or 'Summarise my documents'"
+        rows="3"
+        {% if not settings or not settings.nvidia_api_key %}disabled{% endif %}
+      ></textarea>
+
+      <button id="query-btn" class="query-btn" type="button"
+        {% if not settings or not settings.nvidia_api_key %}disabled{% endif %}
+        onclick="submitQuery()">
+        <span id="query-btn-text">Ask & Listen</span>
+        <span id="query-spinner" class="spinner hidden"></span>
+      </button>
+    </div>
+
+    <!-- Loading state -->
+    <div id="query-loading" class="query-loading hidden">
+      <div class="pulse-ring"></div>
+      <p id="loading-step">Processing…</p>
+    </div>
+
+    <!-- Result -->
+    <div id="result-box" class="result-box hidden">
+      <div class="result-header">
+        <span class="result-label">Response</span>
+        <div class="result-actions">
+          <button class="icon-btn" id="copy-btn" type="button" onclick="copyResponse()" title="Copy">⎘</button>
+        </div>
+      </div>
+
+      <p id="result-text" class="result-text"></p>
+
+      <div id="audio-section" class="audio-section hidden">
+        <p class="audio-label">🔊 Audio Response</p>
+        <audio id="audio-player" controls class="audio-player"></audio>
+        <a id="audio-download" class="download-btn" download>↓ Download Audio</a>
+      </div>
+
+      <div id="sources-section" class="sources-section hidden">
+        <p class="sources-label">Sources</p>
+        <div id="sources-list" class="sources-list"></div>
+      </div>
+    </div>
+
+    <!-- Error -->
+    <div id="error-box" class="error-box hidden">
+      <span class="error-icon">⚠</span>
+      <p id="error-text"></p>
+    </div>
+
+    <!-- Recent queries -->
+    {% if recent_queries %}
+    <div class="recent-section">
+      <p class="recent-label">Recent queries</p>
+      <div class="recent-list">
+        {% for q in recent_queries %}
+        <button class="recent-chip" type="button" onclick="setQuery(this)">
+          {{ q.query_text[:50] }}{% if q.query_text|length > 50 %}…{% endif %}
+        </button>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     PDF VIEWER MODAL
+═══════════════════════════════════════════════════ -->
+<div id="pdf-modal" class="pdf-modal hidden" onclick="closePdfModal(event)">
+  <div class="pdf-modal-inner">
+    <div class="pdf-modal-header">
+      <span class="pdf-modal-title" id="pdf-modal-title">Document</span>
+      <div class="pdf-modal-controls">
+        <a id="pdf-download-btn" class="pdf-ctrl-btn" download title="Download PDF">↓ Download</a>
+        <button class="pdf-ctrl-btn" type="button" onclick="closePdfViewer()">✕ Close</button>
+      </div>
+    </div>
+    <div class="pdf-modal-body">
+      <iframe id="pdf-iframe" class="pdf-iframe" src="" title="PDF Viewer"></iframe>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+<script>
+  // Drag-and-drop support for the label-based drop zone
+  const dropZone = document.getElementById('drop-zone');
+  const fileInput = document.getElementById('file-input');
+
+  ['dragenter', 'dragover'].forEach(evt =>
+    dropZone.addEventListener(evt, e => { e.preventDefault(); dropZone.classList.add('drag-over'); })
+  );
+  ['dragleave', 'drop'].forEach(evt =>
+    dropZone.addEventListener(evt, e => { e.preventDefault(); dropZone.classList.remove('drag-over'); })
+  );
+  dropZone.addEventListener('drop', e => {
+    const file = e.dataTransfer.files[0];
+    if (file) handleFileUpload(file);
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) handleFileUpload(fileInput.files[0]);
+  });
+</script>
+{% endblock %}

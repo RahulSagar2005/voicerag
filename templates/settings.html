@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Configuration</h1>
+    <p class="page-subtitle">Configure your free API credentials</p>
+  </div>
+</div>
+
+<div class="settings-grid">
+
+  <form method="POST" class="panel settings-panel">
+    <div class="panel-header">
+      <h2 class="panel-title">🗄 Qdrant (Vector DB)</h2>
+      <span class="free-badge">Free Tier</span>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="qdrant_url">Qdrant Cluster URL</label>
+      <input type="url" id="qdrant_url" name="qdrant_url" class="form-input"
+        value="{{ settings.qdrant_url if settings else '' }}"
+        placeholder="https://abc123.us-east4-0.gcp.cloud.qdrant.io" />
+      <p class="form-hint">From cloud.qdrant.io → your cluster → Overview tab</p>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="qdrant_api_key">Qdrant API Key</label>
+      <div class="input-wrap">
+        <input type="password" id="qdrant_api_key" name="qdrant_api_key" class="form-input"
+          value="{{ settings.qdrant_api_key if settings else '' }}" placeholder="••••••••••••••••" />
+        <button type="button" class="toggle-eye" onclick="togglePassword('qdrant_api_key')" aria-label="Toggle password visibility">👁</button>
+      </div>
+    </div>
+
+    <div class="panel-header" style="margin-top:1.5rem">
+      <h2 class="panel-title">🤖 NVIDIA NIM (LLM)</h2>
+      <span class="free-badge">$1000 Free Credits</span>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="nvidia_api_key">NVIDIA API Key</label>
+      <div class="input-wrap">
+        <input type="password" id="nvidia_api_key" name="nvidia_api_key" class="form-input"
+          value="{{ settings.nvidia_api_key if settings else '' }}" placeholder="nvapi-••••••••••••••••" />
+        <button type="button" class="toggle-eye" onclick="togglePassword('nvidia_api_key')" aria-label="Toggle password visibility">👁</button>
+      </div>
+      <p class="form-hint">Starts with <code>nvapi-</code> — get it at <a href="https://build.nvidia.com" target="_blank" class="ext-link">build.nvidia.com</a></p>
+    </div>
+
+    <div class="panel-header" style="margin-top:1.5rem">
+      <h2 class="panel-title">🎤 Hugging Face (TTS)</h2>
+      <span class="free-badge">Free</span>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="hf_token">Hugging Face Token</label>
+      <div class="input-wrap">
+        <input type="password" id="hf_token" name="hf_token" class="form-input"
+          value="{{ settings.hf_token if settings else '' }}" placeholder="hf_••••••••••••••••" />
+        <button type="button" class="toggle-eye" onclick="togglePassword('hf_token')" aria-label="Toggle password visibility">👁</button>
+      </div>
+      <p class="form-hint">Starts with <code>hf_</code> — <a href="https://huggingface.co/settings/tokens" target="_blank" class="ext-link">Create token here</a><br>
+        <em>Optional but recommended to avoid rate limits</em></p>
+    </div>
+
+    <button type="submit" class="save-btn" style="margin-top:1rem;">Save Settings</button>
+  </form>
+
+  <div class="panel info-panel">
+    <div class="panel-header">
+      <h2 class="panel-title">Setup Guide — All Free</h2>
+    </div>
+    <div class="guide-steps">
+
+      <div class="guide-step">
+        <span class="step-num">01</span>
+        <div>
+          <p class="step-title">Qdrant Cloud — Vector Database</p>
+          <p class="step-desc">
+            Sign up at <a href="https://cloud.qdrant.io" target="_blank" class="ext-link">cloud.qdrant.io</a>.
+            Create a free cluster → copy the <strong>Cluster URL</strong> from the Overview tab,
+            then go to <strong>API Keys</strong> tab → Create API Key → copy it immediately (shown once).
+          </p>
+        </div>
+      </div>
+
+      <div class="guide-step">
+        <span class="step-num">02</span>
+        <div>
+          <p class="step-title">NVIDIA NIM — Free LLM (Llama 3.1)</p>
+          <p class="step-desc">
+            Go to <a href="https://build.nvidia.com" target="_blank" class="ext-link">build.nvidia.com</a>
+            → sign up for a free account → click any model (e.g. Llama 3.1) →
+            click <strong>"Get API Key"</strong>. You get <strong>1000 free credits</strong>
+            (~400 queries). The key starts with <code>nvapi-</code>.
+          </p>
+        </div>
+      </div>
+
+      <div class="guide-step">
+        <span class="step-num">03</span>
+        <div>
+          <p class="step-title">Hugging Face — Free TTS</p>
+          <p class="step-desc">
+            Sign up at <a href="https://huggingface.co" target="_blank" class="ext-link">huggingface.co</a>
+            → go to <a href="https://huggingface.co/settings/tokens" target="_blank" class="ext-link">Settings → Access Tokens</a>
+            → <strong>New token</strong> → select <em>Read</em> role → copy the token (starts with <code>hf_</code>).
+            Using a token avoids rate limits on the free inference API.
+          </p>
+        </div>
+      </div>
+
+      <div class="guide-step">
+        <span class="step-num">04</span>
+        <div>
+          <p class="step-title">Upload PDFs & Ask Questions</p>
+          <p class="step-desc">
+            Go to the Dashboard, upload any PDF, then type your question.
+            You'll get a text answer + spoken audio — 100% free.
+          </p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  function togglePassword(id) {
+    const input = document.getElementById(id);
+    if (!input) return;
+    input.type = input.type === 'password' ? 'text' : 'password';
+  }
+</script>
+{% endblock %}

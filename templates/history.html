@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Query History{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Query History</h1>
+    <p class="page-subtitle">All past questions and AI responses</p>
+  </div>
+  <div style="display:flex;gap:.5rem;align-items:center;">
+    <span class="panel-badge" style="font-size:1rem;padding:.5rem 1rem;">{{ logs|length }} entries</span>
+    {% if logs %}
+    <button type="button" class="delete-all-btn" onclick="deleteAllHistory()" title="Delete all history">🗑 Delete All</button>
+    {% endif %}
+  </div>
+</div>
+
+{% if logs %}
+<div class="history-list">
+  {% set ns = namespace(current_date=None) %}
+  {% for log in logs %}
+    {% set date_str = log.created_at.strftime('%Y-%m-%d') %}
+    {% if date_str != ns.current_date %}
+      {% if ns.current_date is not none %}
+        </div>
+      {% endif %}
+      {% set ns.current_date = date_str %}
+      <div class="session-group">
+        <div class="session-date-header">
+          <span class="session-date-label">{{ log.created_at.strftime('%B %d, %Y') }}</span>
+          <span class="session-divider"></span>
+        </div>
+    {% endif %}
+
+    <div class="history-card" id="log-{{ log.id }}">
+      <div class="history-header">
+        <div class="history-meta">
+          <span class="history-time" title="{{ log.created_at }}">{{ log.created_at.strftime('%H:%M') }}</span>
+          {% if log.sources_list() %}
+          <div class="history-sources">
+            {% for src in log.sources_list() %}
+            <span class="source-tag">{{ src }}</span>
+            {% endfor %}
+          </div>
+          {% else %}
+          <span class="history-general-badge">General Query</span>
+          {% endif %}
+        </div>
+        <button type="button" class="history-delete-btn" onclick="deleteLog({{ log.id }})" title="Delete">✕</button>
+      </div>
+
+      <p class="history-query">❝ {{ log.query_text }} ❞</p>
+
+      {% if log.response_text %}
+      <div class="history-response">
+        <p class="history-response-text">{{ log.response_text }}</p>
+      </div>
+      {% endif %}
+
+      {% if log.audio_filename %}
+      <div class="history-audio">
+        <audio controls class="audio-player-sm" src="{{ url_for('serve_audio', filename=log.audio_filename) }}"></audio>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if loop.last %}
+      </div>
+    {% endif %}
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel" style="text-align:center;padding:4rem 2rem;">
+  <p style="font-size:3rem;margin-bottom:1rem;">🔇</p>
+  <p class="page-subtitle">No queries yet. Ask a question on the Dashboard!</p>
+  <a href="{{ url_for('index') }}" class="save-btn" style="display:inline-block;margin-top:1.5rem;text-decoration:none;">Go to Dashboard</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function deleteLog(logId) {
+  if (!confirm('Delete this query from history?')) return;
+
+  fetch(`/delete_history/${logId}`, { method: 'POST' })
+    .then(r => r.json())
+    .then(data => {
+      if (data.status === 'success') {
+        const el = document.getElementById(`log-${logId}`);
+        if (el) {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity .3s';
+          setTimeout(() => el.remove(), 300);
+        }
+        // Show toast if available
+        if (typeof Toast !== 'undefined') {
+          Toast.show('Query deleted', 'success');
+        }
+      }
+    })
+    .catch(() => {
+      if (typeof Toast !== 'undefined') {
+        Toast.show('Failed to delete', 'error');
+      }
+    });
+}
+
+function deleteAllHistory() {
+  if (!confirm('Delete ALL query history? This cannot be undone.')) return;
+
+  fetch('/delete_all_history', { method: 'POST' })
+    .then(r => r.json())
+    .then(data => {
+      if (data.status === 'success') {
+        window.location.reload();
+      }
+    })
+    .catch(() => {
+      if (typeof Toast !== 'undefined') {
+        Toast.show('Failed to delete history', 'error');
+      }
+    });
+}
+</script>
+{% endblock %}

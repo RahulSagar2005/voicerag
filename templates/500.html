@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Server Error{% endblock %}
+
+{% block content %}
+<div class="auth-wrapper">
+  <div class="auth-card" style="text-align:center;">
+    <div style="font-size:4rem;margin-bottom:1rem;">⚠</div>
+    <h1 class="auth-title">Something Went Wrong</h1>
+    <p class="auth-sub">We're experiencing technical difficulties. Please try again in a few moments.</p>
+    <a href="{{ url_for('index') }}" class="save-btn" style="display:inline-block;margin-top:1.5rem;text-decoration:none;">Go to Dashboard</a>
+  </div>
+</div>
+{% endblock %}
